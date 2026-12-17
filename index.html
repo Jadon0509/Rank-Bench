@@ -30,7 +30,9 @@ strong{font-size:26px;line-height:1.25;display:block;margin-bottom:15px}
 @media(max-width:760px){section{grid-template-columns:1fr}article{padding:16px}textarea{height:180px}}
 </style>
 <header><a href="https://github.com/Jadon0509">HSJ / ENGINEERING LAB</a><span>LOCAL ONLY · 5 / 10</span></header>
-<main><small>INFORMATION RETRIEVAL</small><h1>Rank Bench</h1><p>Evaluate ranked search results using precision, recall, reciprocal rank and normalized discounted gain.</p></main>
+<aside><small>CRANFIELD · 225 queries</small><strong>0.3952 nDCG@10</strong><p>The learned reranker improved recall@10 from 39.63% to 41.47% across five query folds.</p>
+<a href="https://github.com/Jadon0509/Rank-Bench">Python training code &amp; FastAPI setup ↗</a> · <a href="https://github.com/Jadon0509/Rank-Bench/blob/main/report.json">Evaluation report</a></aside>
+<main><small>SEPARATE BROWSER EXERCISE · MODEL RUNS LOCALLY IN PYTHON</small><h1>Ranking metric calculator</h1><p>Evaluate ranked search results using precision, recall, reciprocal rank and normalized discounted gain.</p></main>
 <section><article><h2><label for="data">Input workspace</label></h2><p>First line = cutoff K. Each row uses relevant IDs | ranked IDs. Separate IDs with spaces.</p>
 <textarea id="data" spellcheck="false" maxlength="30000"></textarea>
 <div class="line"><button id="go">Run analysis ↗</button><button id="reset">Reset sample</button></div></article>
