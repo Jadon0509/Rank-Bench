@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rank Bench • Harshit Singh Jadon</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;background:#0b1019;color:#eef3ff;font:16px/1.55 system-ui;max-width:1160px;padding:4vw}
+header,footer,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{font:13px monospace;padding:20px 0;color:#aab9ce}
+header{border-bottom:1px solid #324052}
+a,small,b,strong{color:#e4aeff}
+small{font:600 12px monospace;letter-spacing:2px}
+h1{font-size:clamp(36px,6vw,68px);letter-spacing:-.05em;margin:5px 0;line-height:1.13}
+h2{font-size:18px;margin:0 0 12px}
+p{color:#bdcbe0;margin:8px 0 20px;max-width:68ch}
+main{padding:40px 0 25px}
+section{display:grid;grid-template-columns:2fr 3fr;gap:18px}
+article,aside{border:1px solid #2b394e;border-radius:18px;padding:22px;background:#121c2a;min-width:0;overflow-wrap:anywhere}
+aside{margin-top:18px;background:transparent}
+textarea{width:100%;height:245px;background:#090f19;color:#e0ebff;padding:13px;font:14px/1.55 monospace;resize:vertical;border:1px solid #435167;border-radius:9px}
+button{font:600 14px system-ui;background:#e4aeff;color:#0b1019;border:0;cursor:pointer;border-radius:9px;padding:12px 16px}
+button+button,footer button{background:#25344a;color:white}
+button:hover{filter:brightness(1.2)}
+.line{margin-top:14px;font:14px monospace}
+meter{width:100%;height:12px;appearance:none;background:#25344a;border:0;border-radius:8px}
+meter::-webkit-meter-bar{background:#25344a;border:0}
+meter::-webkit-meter-optimum-value{background:#e4aeff}
+meter::-moz-meter-bar{background:#e4aeff}
+strong{font-size:26px;line-height:1.25;display:block;margin-bottom:15px}
+#output{max-height:520px;overflow:auto}
+@media(max-width:760px){section{grid-template-columns:1fr}article{padding:16px}textarea{height:180px}}
+</style>
+<header><a href="https://github.com/Jadon0509">HSJ / ENGINEERING LAB</a><span>LOCAL ONLY · 5 / 10</span></header>
+<main><small>INFORMATION RETRIEVAL</small><h1>Rank Bench</h1><p>Evaluate ranked search results using precision, recall, reciprocal rank and normalized discounted gain.</p></main>
+<section><article><h2><label for="data">Input workspace</label></h2><p>First line = cutoff K. Each row uses relevant IDs | ranked IDs. Separate IDs with spaces.</p>
+<textarea id="data" spellcheck="false" maxlength="30000"></textarea>
+<div class="line"><button id="go">Run analysis ↗</button><button id="reset">Reset sample</button></div></article>
+<article><h2>Analysis</h2><div id="output" aria-live="polite"></div></article></section>
+<aside><h2>How to read the result</h2>Binary relevance, macro averages and log₂ discounts. Missing positions count as misses. Duplicate results consume rank without receiving credit twice. Bars show per-query nDCG. Incomplete judgments can understate relevance.</aside>
+<footer><a href="https://www.linkedin.com/in/jadon-harshit-singh">Harshit Singh Jadon</a><button id="check">Run self-tests</button><span id="status" role="status"></span></footer>
+<script>
+'use strict';
+const sample = "4\na b c | a x b z c\np q | w p q t\n1 2 | 3 4 5 2\nk | k l m";
+function requireValid(ok,message='Check the input format.'){
+  if(!ok) throw Error(message);
+}
+function number(s){
+  const n=Number(s);
+  requireValid(String(s).trim() && Number.isFinite(n) && Math.abs(n)<=1e9,'Enter finite numbers within ±1 billion.');
+  return n;
+}
+function numbers(s){return s.split(',').map(number)}
+function pct(n){return (100*n).toFixed(1)+'%'}
+function analyze(input){
+  requireValid(input.trim() && input.length<=30000,'Enter 1–30,000 characters.');
+  const lines=input.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+
+  const k=number(lines.shift());
+  requireValid(Number.isInteger(k)&&k>0&&k<=1000&&lines.length);
+  const avg=[0,0,0,0];
+  const rows=lines.map((s,i)=>{
+    const parts=s.split('|').map(x=>x.trim());
+    requireValid(parts.length===2&&parts[0]);
+    const relevant=new Set(parts[0].split(/\s+/)),seen=new Set();
+    let hits=0,rr=0,gain=0,ideal=0;
+    for(let j=0;j<Math.min(k,relevant.size);j++)ideal+=1/Math.log2(j+2);
+    parts[1].split(/\s+/).slice(0,k).forEach((id,j)=>{
+      if(relevant.has(id)&&!seen.has(id)){
+        rr ||= 1/(j+1);
+        hits++;gain+=1/Math.log2(j+2);seen.add(id);
+      }
+    });
+    [hits/k,hits/relevant.size,rr,gain/ideal].forEach((v,j)=>avg[j]+=v/lines.length);
+    return ['Query '+(i+1),hits+' hits · '+pct(gain/ideal),gain/ideal];
+  });
+  return ['nDCG@'+k+' '+avg[3].toFixed(3),'Precision '+pct(avg[0])+' · Recall '+pct(avg[1])+' · MRR '+avg[2].toFixed(3),rows];
+
+}
+const el=id=>document.getElementById(id);
+function show(){
+  const out=el('output');
+  out.replaceChildren();
+  function add(parent,tag,text){
+    const node=document.createElement(tag);
+    node.textContent=text;
+    parent.append(node);
+    return node;
+  }
+  try{
+    const [headline,note,rows]=analyze(el('data').value);
+    add(out,'strong',headline);
+    add(out,'p',note);
+    for(const [key,value,ratio] of rows){
+      const row=add(out,'div','');
+      row.className='line';
+      add(row,'span',key);
+      add(row,'b',value);
+      if(ratio!==undefined){
+        const bar=add(out,'meter','');
+        bar.setAttribute('aria-label',key);
+        bar.value=Math.max(0,Math.min(1,ratio));
+      }
+    }
+  }catch(e){out.replaceChildren(e.message)}
+}
+el('go').onclick=show;
+el('reset').onclick=()=>{el('data').value=sample;show()};
+el('check').onclick=()=>{
+  const cases=[["2\na | a a", "nDCG@2 1.000"], ["2\na | x a", "nDCG@2 0.631"], ["0\na | a", null]];
+  let count=0;
+  for(const [input,expected] of cases){
+    try{
+      const result=analyze(input);
+      if(expected!==null && result[0]===expected) count++;
+    }catch(e){if(expected===null) count++}
+  }
+  el('status').textContent=count+' / '+cases.length+' passed';
+};
+el('reset').click();
+</script></html>
