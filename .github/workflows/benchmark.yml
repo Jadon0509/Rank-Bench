@@ -15,15 +15,24 @@ jobs:
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install -r requirements.txt
       - run: python retrieval.py
       - run: python -m unittest -v
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: evaluation
           path: report.json
+      - name: Build image and verify the HTTP contract
+        run: |
+          docker build -t inference:test .
+          docker run -d --name service -p 127.0.0.1:8000:8000 inference:test
+          trap 'docker logs service && docker rm -f service' EXIT
+          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/health
+          curl -fsS -H 'Content-Type: application/json' -d '{"text":"boundary layer separation"}' \
+            http://127.0.0.1:8000/search > response.json
+          python -c 'import json; result = json.load(open("response.json")); assert result[0]["title"]'
