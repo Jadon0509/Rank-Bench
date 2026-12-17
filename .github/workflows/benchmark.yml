@@ -32,7 +32,7 @@ jobs:
           docker build -t inference:test .
           docker run -d --name service -p 127.0.0.1:8000:8000 inference:test
           trap 'docker logs service && docker rm -f service' EXIT
-          curl -fsS --retry 12 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/health
+          curl -fsS --retry 30 --retry-delay 1 --retry-all-errors --max-time 3 http://127.0.0.1:8000/health
           curl -fsS -H 'Content-Type: application/json' -d '{"text":"boundary layer separation"}' \
             http://127.0.0.1:8000/search > response.json
           python -c 'import json; result = json.load(open("response.json")); assert result[0]["title"]'
